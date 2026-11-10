@@ -1,3 +1,8 @@
 ---
 squid_max_object_size_mb: 8192
 squid_max_object_size_mb_in_mem: 2048
+# Transparent mode: firewalld redirects inbound 80/443 not addressed to this
+# host to squid. HTTP is cached; HTTPS is spliced by SNI, never decrypted.
+squid_intercept: false
+squid_intercept_http_port: 3129
+squid_intercept_https_port: 3130

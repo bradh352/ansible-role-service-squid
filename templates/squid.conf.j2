@@ -21,6 +21,16 @@ http_access deny to_linklocal
 http_access deny all
 
 http_port 8080
+{% if squid_intercept %}
+
+# Transparent mode. The cert is required by https_port but never presented:
+# every TLS connection is spliced after reading its SNI.
+http_port {{ squid_intercept_http_port }} intercept
+https_port {{ squid_intercept_https_port }} intercept ssl-bump tls-cert=/etc/squid/intercept.pem generate-host-certificates=off
+acl step1 at_step SslBump1
+ssl_bump peek step1
+ssl_bump splice all
+{% endif %}
 
 
 # Size is in MB
