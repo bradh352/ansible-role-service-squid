@@ -4,15 +4,16 @@ acl SSL_ports port 443
 acl Safe_ports port 80
 acl Safe_ports port 443
 
+# Only allow cachemgr access from localhost. Ahead of Safe_ports, which would
+# otherwise deny manager requests to http_port 8080.
+http_access allow localhost manager
+http_access deny manager
+
 # Deny requests to certain unsafe ports
 http_access deny !Safe_ports
 
 # Deny CONNECT to other than secure SSL ports
 http_access deny CONNECT !SSL_ports
-
-# Only allow cachemgr access from localhost
-http_access allow localhost manager
-http_access deny manager
 
 http_access allow public
 http_access deny to_localhost
@@ -49,6 +50,11 @@ coredump_dir /var/spool/squid
 
 acl cache_deny_paths urlpath_regex {{ squid_cache_deny_urlpath_regex | join(' ') }}
 cache deny cache_deny_paths
+{% endif %}
+{% if squid_cache_deny_dstdomain %}
+
+acl cache_deny_domains dstdomain {{ squid_cache_deny_dstdomain | join(' ') }}
+cache deny cache_deny_domains
 {% endif %}
 
 refresh_pattern -i (/cgi-bin/|\?) 0	0%	0

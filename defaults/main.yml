@@ -8,3 +8,5 @@ squid_intercept_http_port: 3129
 squid_intercept_https_port: 3130
 # URL path regexes never stored in the cache (still proxied).
 squid_cache_deny_urlpath_regex: []
+# Destination domains never stored in the cache (still proxied).
+squid_cache_deny_dstdomain: []
