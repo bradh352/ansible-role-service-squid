@@ -23,6 +23,10 @@
   ansible.builtin.set_fact:
     squid_volume_size: "{{ (ansible_mounts | selectattr('mount', 'equalto', squid_mount.stdout) | list | first).size_total // (1024 * 1024 * 1024) }}"
 
+- name: "Transparent mode"
+  ansible.builtin.include_tasks: intercept.yml
+  when: squid_intercept
+
 - name: "Write squid configuration"
   ansible.builtin.template:
     src: squid.conf.j2

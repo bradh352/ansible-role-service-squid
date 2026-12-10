@@ -1,0 +1,51 @@
+---
+- name: "Intercept: fail on non-RedHat"
+  ansible.builtin.assert:
+    that: ansible_facts['os_family'] == 'RedHat'
+    fail_msg: "squid_intercept uses firewalld; only RedHat-family hosts are supported"
+
+- name: "Intercept: placeholder TLS cert for https_port"
+  ansible.builtin.command:
+    cmd: >-
+      openssl req -x509 -newkey rsa:2048 -nodes -days 3650
+      -subj /CN={{ inventory_hostname }}
+      -keyout /etc/squid/intercept.pem -out /etc/squid/intercept.pem
+    creates: /etc/squid/intercept.pem
+  notify: restart_squid
+
+- name: "Intercept: cert permissions"
+  ansible.builtin.file:
+    path: /etc/squid/intercept.pem
+    owner: root
+    group: squid
+    mode: "0640"
+
+- name: "Intercept: seport dependencies"
+  ansible.builtin.dnf:
+    name: policycoreutils-python-utils
+    state: present
+
+- name: "Intercept: SELinux ports for squid"
+  community.general.seport:
+    ports: "{{ item }}"
+    proto: tcp
+    setype: squid_port_t
+    state: present
+  loop:
+    - "{{ squid_intercept_http_port }}"
+    - "{{ squid_intercept_https_port }}"
+
+# Only traffic for other hosts' addresses is redirected, so connections to
+# this host on 80/443 are unaffected. Squid's own upstream connections are
+# locally generated and never hit PREROUTING.
+- name: "Intercept: firewalld redirects"
+  ansible.posix.firewalld:
+    rich_rule: >-
+      rule family="ipv4" destination NOT address="{{ ansible_default_ipv4.address }}"
+      forward-port port="{{ item.from }}" protocol="tcp" to-port="{{ item.to }}"
+    immediate: true
+    permanent: true
+    state: enabled
+  loop:
+    - { from: 80, to: "{{ squid_intercept_http_port }}" }
+    - { from: 443, to: "{{ squid_intercept_https_port }}" }

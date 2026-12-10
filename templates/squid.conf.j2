@@ -4,15 +4,16 @@ acl SSL_ports port 443
 acl Safe_ports port 80
 acl Safe_ports port 443
 
+# Only allow cachemgr access from localhost. Ahead of Safe_ports, which would
+# otherwise deny manager requests to http_port 8080.
+http_access allow localhost manager
+http_access deny manager
+
 # Deny requests to certain unsafe ports
 http_access deny !Safe_ports
 
 # Deny CONNECT to other than secure SSL ports
 http_access deny CONNECT !SSL_ports
-
-# Only allow cachemgr access from localhost
-http_access allow localhost manager
-http_access deny manager
 
 http_access allow public
 http_access deny to_localhost
@@ -21,6 +22,18 @@ http_access deny to_linklocal
 http_access deny all
 
 http_port 8080
+{% if squid_intercept %}
+
+# Transparent mode. The cert is required by https_port but never presented.
+# TLS is spliced at step 1, without peeking: a peeked SNI makes squid resolve
+# the name and compare it with the original destination IP, and on a mismatch
+# (GitHub, CloudFront and other rotating DNS) it answers the CONNECT with a
+# plain-text 409 that host_verify_strict cannot turn off. Splicing unpeeked
+# keeps the destination an IP, so there is nothing to verify.
+http_port {{ squid_intercept_http_port }} intercept
+https_port {{ squid_intercept_https_port }} intercept ssl-bump tls-cert=/etc/squid/intercept.pem generate-host-certificates=off
+ssl_bump splice all
+{% endif %}
 
 
 # Size is in MB
@@ -33,6 +46,16 @@ maximum_object_size_in_memory {{ squid_max_object_size_mb_in_mem }} MB
 
 # Leave coredumps in the first cache dir
 coredump_dir /var/spool/squid
+{% if squid_cache_deny_urlpath_regex %}
+
+acl cache_deny_paths urlpath_regex {{ squid_cache_deny_urlpath_regex | join(' ') }}
+cache deny cache_deny_paths
+{% endif %}
+{% if squid_cache_deny_dstdomain %}
+
+acl cache_deny_domains dstdomain {{ squid_cache_deny_dstdomain | join(' ') }}
+cache deny cache_deny_domains
+{% endif %}
 
 refresh_pattern -i (/cgi-bin/|\?) 0	0%	0
 
